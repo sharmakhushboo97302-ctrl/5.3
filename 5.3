@@ -1,0 +1,126 @@
+// ecommerceCatalog.js
+
+// 1. Import dependencies
+const mongoose = require('mongoose');
+
+// 2. Connect to MongoDB
+mongoose.connect('mongodb://127.0.0.1:27017/nimbusDB', {
+    useNewUrlParser: true,
+    useUnifiedTopology: true
+})
+.then(() => console.log('MongoDB connected'))
+.catch(err => console.error('MongoDB connection error:', err));
+
+// 3. Define Product Schema with nested variants
+const variantSchema = new mongoose.Schema({
+    color: { type: String, required: true },
+    size: { type: String, required: true },
+    stock: { type: Number, required: true, min: 0 }
+});
+
+const productSchema = new mongoose.Schema({
+    name: { type: String, required: true },
+    price: { type: Number, required: true, min: 0 },
+    category: { type: String, required: true },
+    variants: [variantSchema]
+});
+
+const Product = mongoose.model('Product', productSchema);
+
+// 4. Insert sample products
+async function insertSampleProducts() {
+    await Product.deleteMany({}); // Clear previous data
+
+    const products = [
+        {
+            name: "T-Shirt",
+            price: 499,
+            category: "Clothing",
+            variants: [
+                { color: "Red", size: "M", stock: 20 },
+                { color: "Blue", size: "L", stock: 15 }
+            ]
+        },
+        {
+            name: "Running Shoes",
+            price: 2999,
+            category: "Footwear",
+            variants: [
+                { color: "Black", size: "42", stock: 10 },
+                { color: "White", size: "40", stock: 5 }
+            ]
+        },
+        {
+            name: "Smartphone",
+            price: 34999,
+            category: "Electronics",
+            variants: [
+                { color: "Silver", size: "128GB", stock: 8 },
+                { color: "Black", size: "256GB", stock: 4 }
+            ]
+        }
+    ];
+
+    await Product.insertMany(products);
+    console.log('Sample products inserted');
+}
+
+// 5. Queries
+async function runQueries() {
+    // a) Retrieve all products
+    const allProducts = await Product.find();
+    console.log('All Products:', allProducts);
+
+    // b) Filter products by category "Clothing"
+    const clothingProducts = await Product.find({ category: "Clothing" });
+    console.log('Clothing Products:', clothingProducts);
+
+    // c) Project only name and variants
+    const nameVariants = await Product.find({}, { name: 1, variants: 1, _id: 0 });
+    console.log('Products with Name & Variants:', nameVariants);
+
+    // d) Access nested variant stock for a specific product
+    const tshirt = await Product.findOne({ name: "T-Shirt" }, { variants: 1, _id: 0 });
+    console.log('T-Shirt Variants:', tshirt.variants);
+}
+
+// 6. Run insertion and queries
+async function main() {
+    await insertSampleProducts();
+    await runQueries();
+    mongoose.connection.close();
+}
+
+main();
+
+/* 
+Expected Output (sample):
+
+All Products: [
+  {
+    _id: "...",
+    name: "T-Shirt",
+    price: 499,
+    category: "Clothing",
+    variants: [ { color: "Red", size: "M", stock: 20 }, { color: "Blue", size: "L", stock: 15 } ],
+    __v: 0
+  },
+  { ... Running Shoes ... },
+  { ... Smartphone ... }
+]
+
+Clothing Products: [
+  { _id: "...", name: "T-Shirt", price: 499, category: "Clothing", variants: [ ... ], __v: 0 }
+]
+
+Products with Name & Variants: [
+  { name: "T-Shirt", variants: [ { color: "Red", size: "M", stock: 20 }, { color: "Blue", size: "L", stock: 15 } ] },
+  { name: "Running Shoes", variants: [ ... ] },
+  { name: "Smartphone", variants: [ ... ] }
+]
+
+T-Shirt Variants: [
+  { color: "Red", size: "M", stock: 20 },
+  { color: "Blue", size: "L", stock: 15 }
+]
+*/
